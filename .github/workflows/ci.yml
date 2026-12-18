@@ -1,0 +1,35 @@
+name: ROS 2 Jazzy CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-24.04
+    container: ros:jazzy-ros-base
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          apt-get update
+          rosdep update
+          rosdep install --from-paths . --ignore-src -y
+
+      - name: Build ik_arm
+        shell: bash
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          colcon build --packages-select ik_arm
+
+      - name: Run tests (includes reachable SUCCEEDED / unreachable ABORTED action test)
+        shell: bash
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          source install/setup.bash
+          colcon test --packages-select ik_arm --event-handlers console_direct+ \
+            --ctest-args -R 'test_(robot_model|ik_arm_node|ik_action)'
+          colcon test-result --verbose

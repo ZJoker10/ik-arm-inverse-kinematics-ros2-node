@@ -28,24 +28,51 @@ kinematics using the damped pseudo-inverse of a numerical Jacobian
 └─────────────────────────────────────────────────┘
 ```
 
-## Quick Start
+## Quick Start (ROS 2 Jazzy)
+
+Requires ROS 2 Jazzy (`/opt/ros/jazzy`) and `colcon`. Both `ik_arm` and `ik_sim`
+should live as packages in one colcon workspace (for example `src/ik_arm` and
+`src/ik_sim`). The simulator's pinned Python environment is described in the
+[ik_sim README](https://github.com/ZJoker10/ik_sim#quick-start-ros-2-jazzy).
 
 ```bash
-# Build
-cd ~/ros2_ws
-colcon build --packages-select ik_arm
+cd ~/ik_ros2_ws                       # workspace containing src/ik_arm and src/ik_sim
+source /opt/ros/jazzy/setup.bash
+colcon build --packages-select ik_arm ik_sim
 source install/setup.bash
+source ~/ik_sim/.venv/bin/activate    # see ik_sim README for the one-time venv setup
 
-# Run the node
-ros2 run ik_arm ik_arm_node
-
-# In another terminal, run the demo
-ros2 run ik_arm ik_demo
+# Start arm + MuJoCo physics backend headless from one command
+ros2 launch ik_sim ik_arm_with_mujoco.launch.py mode:=physics render_mode:=none
 ```
 
-Or via the launch file:
+### Action demo (reachable and unreachable goals)
+
+With the combined launch above running, send goals from another terminal:
 
 ```bash
+source /opt/ros/jazzy/setup.bash
+source install/setup.bash
+
+# Reachable target: expect status SUCCEEDED, success: true, and movement of
+# both /joint_states and the simulated /joint_states_sim.
+ros2 action send_goal /compute_ik ik_arm/action/ComputeIK \
+  "{target_pose: {position: {x: 0.45, y: 0.0, z: 0.75}, orientation: {w: 1.0}}}" --feedback
+
+# Unreachable target: expect status ABORTED, success: false, no motion on
+# /joint_states_sim, and the arm keeps its previous target (no crash).
+ros2 action send_goal /compute_ik ik_arm/action/ComputeIK \
+  "{target_pose: {position: {x: 5.0, y: 5.0, z: 5.0}, orientation: {w: 1.0}}}" --feedback
+```
+
+`mode:=physics` is the simulation backend: `/joint_commands` in,
+`/joint_states_sim` out. `mode:=visualize` mirrors `/joint_states` for display
+only (no physics). The same launch is wrapped by
+`~/ik_sim/launch/launch_mujoco.sh` with matching defaults. For arm-only use:
+
+```bash
+ros2 run ik_arm ik_arm_node
+ros2 run ik_arm ik_demo
 ros2 launch ik_arm ik_arm.launch.py joint_move_speed:=0.05
 ```
 
@@ -117,6 +144,12 @@ colcon test-result --verbose
 
 - `test_robot_model`: FK, Jacobian dimensions, IK convergence, clamping
 - `test_ik_arm_node`: Node creation, parameters, DH sizes
+- `test_ik_action`: action goal test — reachable goal succeeds and moves the
+  arm; unreachable goal aborts without changing the target
+
+GitHub Actions (`.github/workflows/ci.yml`) runs a ROS 2 Jazzy build and these
+gtest targets on push/PR, including reachable `SUCCEEDED` and unreachable
+`ABORTED` action checks.
 
 ## License
 

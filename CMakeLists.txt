@@ -52,12 +52,20 @@ target_link_libraries(ik_demo ${PROJECT_NAME}__rosidl_typesupport_cpp)
 ament_target_dependencies(ik_demo rclcpp rclcpp_action geometry_msgs)
 add_dependencies(ik_demo ${PROJECT_NAME})
 
+# Install the shared robot_model library into the workspace lib directory so
+# executables installed under lib/ik_arm can find it at runtime.
+install(
+  TARGETS robot_model
+  ARCHIVE DESTINATION lib
+  LIBRARY DESTINATION lib
+  RUNTIME DESTINATION bin
+)
+
 # Install executables
 install(
   TARGETS
   ik_arm_node
   ik_demo
-  robot_model
   DESTINATION
   lib/${PROJECT_NAME}
 )
@@ -102,6 +110,16 @@ if(BUILD_TESTING)
   target_link_libraries(test_ik_arm_node robot_model)
   target_link_libraries(test_ik_arm_node ${PROJECT_NAME}__rosidl_typesupport_cpp)
   add_dependencies(test_ik_arm_node ${PROJECT_NAME})
+
+  # Action integration test: reachable SUCCEEDED + unreachable ABORTED with no motion
+  find_package(Threads REQUIRED)
+  ament_add_gtest(test_ik_action test/test_ik_action.cpp src/ik_arm_node.cpp)
+  target_include_directories(test_ik_action PRIVATE include)
+  target_compile_definitions(test_ik_action PRIVATE BUILD_TESTING=1)
+  ament_target_dependencies(test_ik_action rclcpp rclcpp_action sensor_msgs geometry_msgs std_msgs)
+  target_link_libraries(test_ik_action robot_model Threads::Threads)
+  target_link_libraries(test_ik_action ${PROJECT_NAME}__rosidl_typesupport_cpp)
+  add_dependencies(test_ik_action ${PROJECT_NAME})
 endif()
 
 ament_package()

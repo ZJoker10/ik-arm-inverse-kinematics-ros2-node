@@ -38,11 +38,19 @@ def generate_launch_description():
             default_value='0.01',
             description='IK orientation tolerance (rad)'
         ),
+        DeclareLaunchArgument(
+            'arm_joint_commands_topic',
+            default_value='/joint_commands',
+            description='Direct joint command input topic for the arm node'
+        ),
         Node(
             package='ik_arm',
             executable='ik_arm_node',
             name='ik_arm_node',
             output='screen',
+            remappings=[
+                ('joint_commands', LaunchConfiguration('arm_joint_commands_topic')),
+            ],
             parameters=[
                 LaunchConfiguration('config_file'),
                 {

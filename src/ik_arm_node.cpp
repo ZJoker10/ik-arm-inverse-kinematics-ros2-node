@@ -337,10 +337,8 @@ void IKArmNode::executeIK(std::shared_ptr<GoalHandleIK> goal_handle)
     }
   }
 
-  // Command the arm to move to the solution
-  target_joints_ = joint_angles;
-
-  // Send result
+  // Send result. Only command the arm if IK actually converged; a failed
+  // (e.g. unreachable) goal must leave the current target untouched.
   auto result = std::make_shared<ComputeIK::Result>();
   result->success = converged;
   result->position_error = final_pos_err;
@@ -351,6 +349,7 @@ void IKArmNode::executeIK(std::shared_ptr<GoalHandleIK> goal_handle)
   }
 
   if (converged) {
+    target_joints_ = joint_angles;
     goal_handle->succeed(result);
     RCLCPP_INFO(this->get_logger(),
       "IK action succeeded — pos_err=%.4f, orient_err=%.4f",
@@ -358,7 +357,7 @@ void IKArmNode::executeIK(std::shared_ptr<GoalHandleIK> goal_handle)
   } else {
     goal_handle->abort(result);
     RCLCPP_WARN(this->get_logger(),
-      "IK action failed — pos_err=%.4f, orient_err=%.4f",
+      "IK action failed — pos_err=%.4f, orient_err=%.4f (target unchanged)",
       final_pos_err, final_orient_err);
   }
 }
